@@ -11,6 +11,7 @@ import {
   ChartColumn,
 } from 'lucide-react';
 import { APP_NAME, Logo } from '../components/ui.jsx';
+import { IS_DEMO } from '../lib.js';
 
 const FEATURES = [
   { icon: Users, title: '명부 · 셀 관리', body: '구성원을 셀(반)별로 정리하고, 엑셀에서 저장한 CSV로 한 번에 가져와요. 앱을 쓰지 않는 아이들도 이름만으로 관리할 수 있어요.' },
@@ -55,7 +56,7 @@ export default function Landing() {
               무료로 시작하기
             </Link>
             <Link to="/login" className="btn btn-secondary btn-lg">
-              로그인
+              {IS_DEMO ? '데모 계정으로 둘러보기' : '로그인'}
             </Link>
           </div>
         </div>

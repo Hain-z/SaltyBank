@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { homePath, useAuth } from '../auth.jsx';
-import { api } from '../lib.js';
+import { api, IS_DEMO } from '../lib.js';
+import { DemoLogin } from '../demo/DemoUi.jsx';
 import { Button, ErrorBox, Field, Loading, Logo, Modal } from '../components/ui.jsx';
 
 /** Only allow in-app redirects. */
@@ -75,6 +76,7 @@ export function Login() {
             로그인
           </Button>
         </form>
+        {IS_DEMO && <DemoLogin next={next} />}
         <p className="auth-foot">
           아직 계정이 없나요? <Link to={`/signup${next ? `?next=${encodeURIComponent(next)}` : ''}`}>회원가입</Link>
         </p>

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth.jsx';
 import { useCommunity } from '../../components/CommunityLayout.jsx';
-import { fmtDate, parseDate, timeAgo, useApi, weekday } from '../../lib.js';
+import { appUrl, fmtDate, parseDate, timeAgo, useApi, weekday } from '../../lib.js';
 import { Badge, ErrorBox, Loading } from '../../components/ui.jsx';
 
 function greeting() {
@@ -150,7 +150,7 @@ export default function Home() {
                 <h2>이번 주 주보</h2>
                 <Link to={`${base}/bulletins`}>전체</Link>
               </div>
-              <a href={`/b/${data.bulletin.slug}`} target="_blank" rel="noreferrer" className="card card-link row gap-12">
+              <a href={appUrl(`/b/${data.bulletin.slug}`)} target="_blank" rel="noreferrer" className="card card-link row gap-12">
                 <div className="choice-icon">
                   <Newspaper size={20} />
                 </div>

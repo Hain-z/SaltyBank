@@ -2,7 +2,28 @@
 
 교회 공동체(교육부·청년부·셀) 운영 웹앱입니다. 회원가입부터 명부, 출석(QR 체크인 포함), 모바일 주보, 큐티, 나눔, 기도제목, 일정, 재정까지 한 곳에서 관리합니다. 휴대폰 화면에 맞춘 모바일 우선 UI이고, PC에서는 왼쪽 사이드바 레이아웃으로 바뀝니다.
 
-## 실행
+**체험 데모:** https://hain-z.github.io/SaltyBank/ (GitHub Pages · 데이터는 각자 브라우저에만 저장)
+
+## GitHub Pages 데모
+
+GitHub Pages는 정적 파일만 올릴 수 있어서, 데모 빌드는 `server/` 의 API 코드를 **브라우저 안에서** 그대로 실행합니다.
+
+- `vite build --mode demo` 가 `server/` 에서 쓰는 `express`, `./db.js`, `./platform.js` 를 `src/demo/` 의 브라우저용 파일로 바꿔 끼웁니다.
+  - DB: SQLite WebAssembly(sql.js) → 변경할 때마다 브라우저 IndexedDB에 저장
+  - 로그인 세션: localStorage, 비밀번호 해시: Web Crypto PBKDF2, 이미지: data URL
+- 처음 열면 데모 공동체(소금교회 청년부)가 자동으로 만들어지고, 로그인 화면의 버튼으로 역할별 데모 계정에 바로 들어갈 수 있습니다.
+- 데이터는 그 브라우저에만 있어서 다른 사람·다른 기기와 공유되지 않습니다. 화면 위 노란 안내줄의 **초기화** 로 처음 상태로 되돌립니다.
+- `main` 에 push하면 `.github/workflows/pages.yml` 이 빌드해서 배포합니다.
+
+```powershell
+npm run dev:demo      # 데모 모드 개발 서버 (http://localhost:5173/SaltyBank/)
+npm run build:demo    # dist/ 에 Pages용 빌드 (404.html 포함 → /b/..., /join/... 같은 주소도 열림)
+npm run preview:demo  # 빌드 결과 미리보기
+```
+
+나중에 Supabase로 옮길 때는 `src/lib.js` 의 `api()` 한 곳이 모든 서버 호출의 입구라서, 여기를 Supabase 호출로 바꾸고 `server/` 의 SQL을 Supabase(Postgres) 테이블·RLS 정책으로 옮기면 됩니다.
+
+## 실행 (Node 서버)
 
 Node.js 22.5 이상이 필요합니다(내장 `node:sqlite` 사용, 별도 DB 설치 없음).
 
@@ -55,15 +76,19 @@ npm start      # dist/ 를 서빙, 기본 포트 5173 (PORT 환경변수로 변�
 ```
 server/            Express API + node:sqlite
   index.js         서버 진입점 (개발 모드는 Vite 미들웨어 내장, 한 포트로 동작)
-  db.js            스키마 · DB 헬퍼 (data/app.db)
+  api.js           API 라우터 조립 (Node 서버와 브라우저 데모가 같이 씀)
+  schema.js        테이블 정의
+  db.js            DB 헬퍼 (data/app.db)
+  platform.js      Node 전용 부분 (비밀번호 해시 · 업로드 파일 저장)
   auth.js          회원가입 · 로그인 · 세션
   access.js        공동체 권한 (관리자 / 리더 / 구성원)
   community.js     공동체 · 초대 · 사용자 권한 · 명부 · 셀
   attendance.js    예배 · 출석 · 통계 · 시트 · QR 체크인
   content.js       홈 · 큐티 · 나눔 · 기도제목 · 일정 · 주보
   finance.js       재정 · 예산
-  seed.js          데모 데이터
+  seedData.js      데모 데이터 (seed.js 와 브라우저 데모가 같이 씀)
 src/               React (Vite) 화면
+  demo/            GitHub Pages 데모용 브라우저 백엔드 (sql.js · IndexedDB · Express 호환 라우터)
   pages/           로그인·가입·시작하기·초대·체크인·공개 주보
   pages/c/         공동체 안의 화면들
   components/      레이아웃(사이드바/하단 탭), UI 컴포넌트, 주보 렌더러

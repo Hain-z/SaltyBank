@@ -1,6 +1,48 @@
-import { defineConfig } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  plugins: [react()],
+const root = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * `--mode demo` builds the GitHub Pages version: the server/ routes run in the browser,
+ * with these Node-only modules swapped for browser versions in src/demo/.
+ */
+function demoBackend() {
+  const swap = {
+    express: 'src/demo/express.js',
+    './db.js': 'src/demo/db.js',
+    './platform.js': 'src/demo/platform.js',
+  };
+  return {
+    name: 'saltybank-demo-backend',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (!importer || !swap[source]) return null;
+      if (!importer.replace(/\\/g, '/').includes('/server/')) return null;
+      // normalizePath: on Windows a backslash id would load a second copy of the module (and a second database)
+      return normalizePath(path.join(root, swap[source]));
+    },
+  };
+}
+
+/** GitHub Pages serves 404.html for unknown paths; make it the app so deep links (/b/..., /join/...) work. */
+function spaFallback() {
+  return {
+    name: 'saltybank-404',
+    closeBundle() {
+      const dist = path.join(root, 'dist');
+      if (fs.existsSync(path.join(dist, 'index.html'))) fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, '404.html'));
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const demo = mode === 'demo';
+  return {
+    base: demo ? process.env.PAGES_BASE || '/SaltyBank/' : '/',
+    plugins: [react(), ...(demo ? [demoBackend(), spaFallback()] : [])],
+  };
 });

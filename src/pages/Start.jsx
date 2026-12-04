@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, ChevronLeft, Copy, KeyRound, LogOut, Plus, Users } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
-import { api, copyText } from '../lib.js';
+import { api, appUrl, copyText } from '../lib.js';
 import { Button, ErrorBox, Field, Logo, toast } from '../components/ui.jsx';
 
 const KINDS = [
@@ -50,7 +50,7 @@ export default function Start() {
     navigate(`/join/${c}`);
   };
 
-  const inviteUrl = created ? `${location.origin}/join/${created.invite_code}` : '';
+  const inviteUrl = created ? appUrl(`/join/${created.invite_code}`) : '';
 
   return (
     <div className="auth-wrap">

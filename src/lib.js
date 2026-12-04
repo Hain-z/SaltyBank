@@ -7,7 +7,20 @@ export class ApiError extends Error {
   }
 }
 
+/** True in the GitHub Pages build, where the backend runs inside the browser. */
+export const IS_DEMO = import.meta.env.MODE === 'demo';
+/** The app's base path without the trailing slash ('' locally, '/SaltyBank' on GitHub Pages). */
+export const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, '');
+/** Absolute URL of an in-app path, for links shared outside the app (QR codes, invites). */
+export const appUrl = (path) => `${location.origin}${BASE_PATH}${path}`;
+
 export async function api(path, { method = 'GET', body } = {}) {
+  if (IS_DEMO) {
+    const { demoRequest } = await import('./demo/backend.js');
+    const { status, data } = await demoRequest(path, { method, body });
+    if (status >= 400) throw new ApiError(status, data?.error || '요청을 처리하지 못했어요.');
+    return data;
+  }
   const res = await fetch(`/api${path}`, {
     method,
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,

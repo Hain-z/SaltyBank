@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { Copy, LogOut, QrCode, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../auth.jsx';
 import { useCommunity } from '../../components/CommunityLayout.jsx';
-import { api, copyText, useApi } from '../../lib.js';
+import { api, appUrl, copyText, useApi } from '../../lib.js';
 import { Avatar, Badge, Button, ErrorBox, Field, Modal, PageHeader, confirmDialog, toast } from '../../components/ui.jsx';
 
 const KINDS = ['교육부', '중고등부', '청년부', '장년부', '찬양팀', '기타'];
@@ -106,7 +106,7 @@ function InfoForm({ community, onSaved }) {
 function InviteCard({ community, onChanged }) {
   const { base } = useCommunity();
   const [qr, setQr] = useState(null);
-  const url = `${location.origin}/join/${community.invite_code}`;
+  const url = appUrl(`/join/${community.invite_code}`);
   const [showQr, setShowQr] = useState(false);
   useEffect(() => {
     if (showQr) QRCode.toDataURL(url, { width: 640, margin: 1 }).then(setQr);

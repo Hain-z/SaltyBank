@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { Copy, Pencil, QrCode, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
 import { useCommunity } from '../../components/CommunityLayout.jsx';
-import { api, ATTENDED, copyText, fmtDate, STATUS, STATUS_ORDER, statusLabel, useApi } from '../../lib.js';
+import { api, appUrl, ATTENDED, copyText, fmtDate, STATUS, STATUS_ORDER, statusLabel, useApi } from '../../lib.js';
 import { Button, ErrorBox, IconButton, Loading, Modal, PageHeader, confirmDialog, toast } from '../../components/ui.jsx';
 import { ServiceModal } from './Attendance.jsx';
 
@@ -350,7 +350,7 @@ function NameCard({ member, record, disabled, cellLabel, onTap, onMenu }) {
 function QrModal({ service, onClose, onChange }) {
   const { base } = useCommunity();
   const [img, setImg] = useState(null);
-  const url = `${location.origin}/checkin/${service.checkin_token}`;
+  const url = appUrl(`/checkin/${service.checkin_token}`);
   useEffect(() => {
     QRCode.toDataURL(url, { width: 640, margin: 1 }).then(setImg);
   }, [url]);

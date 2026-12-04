@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useCommunity } from '../../components/CommunityLayout.jsx';
 import BulletinView from '../../components/BulletinView.jsx';
-import { api, copyText, imageToDataUrl, useApi } from '../../lib.js';
+import { api, appUrl, copyText, imageToDataUrl, useApi } from '../../lib.js';
 import { Badge, Button, ErrorBox, Field, IconButton, Loading, Modal, PageHeader, confirmDialog, toast } from '../../components/ui.jsx';
 
 const BLOCKS = {
@@ -59,7 +59,7 @@ export default function BulletinEdit() {
 }
 
 function ShareButtons({ slug }) {
-  const url = `${location.origin}/b/${slug}`;
+  const url = appUrl(`/b/${slug}`);
   return (
     <div className="row gap-8 mt-16" style={{ justifyContent: 'center' }}>
       <Button
@@ -375,7 +375,7 @@ function BlockFields({ block: b, set }) {
 }
 
 function ShareModal({ slug, title, onClose }) {
-  const url = `${location.origin}/b/${slug}`;
+  const url = appUrl(`/b/${slug}`);
   const [img, setImg] = useState(null);
   useEffect(() => {
     QRCode.toDataURL(url, { width: 640, margin: 1 }).then(setImg);

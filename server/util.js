@@ -1,7 +1,4 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { UPLOAD_DIR } from './db.js';
+import { randomBytes, storeImage, toBase64Url } from './platform.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -26,12 +23,12 @@ export const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function randomCode(len = 6) {
-  const bytes = crypto.randomBytes(len);
+  const bytes = randomBytes(len);
   let s = '';
   for (let i = 0; i < len; i++) s += CODE_CHARS[bytes[i] % CODE_CHARS.length];
   return s;
 }
-export const randomToken = (bytes = 18) => crypto.randomBytes(bytes).toString('base64url');
+export const randomToken = (bytes = 18) => toBase64Url(randomBytes(bytes));
 
 export function str(v, max = 2000) {
   if (v === undefined || v === null) return null;
@@ -49,15 +46,12 @@ export function int(v) {
 }
 
 const MIME_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
-/** Saves a base64 data URL image and returns its public path, or null when no image was given. */
+/** Stores a base64 data URL image and returns its URL, or null when no image was given. */
 export function saveImage(dataUrl) {
   if (!dataUrl) return null;
-  if (typeof dataUrl === 'string' && dataUrl.startsWith('/uploads/')) return dataUrl;
+  if (typeof dataUrl === 'string' && dataUrl.startsWith('/uploads/')) return dataUrl; // already stored
   const m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(dataUrl);
   if (!m || !MIME_EXT[m[1]]) fail(400, '이미지 형식을 확인해 주세요.');
-  const buf = Buffer.from(m[2], 'base64');
-  if (buf.length > 6 * 1024 * 1024) fail(400, '이미지는 6MB 이하만 올릴 수 있어요.');
-  const name = `${randomToken(16)}.${MIME_EXT[m[1]]}`;
-  fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
-  return `/uploads/${name}`;
+  if ((m[2].length * 3) / 4 > 6 * 1024 * 1024) fail(400, '이미지는 6MB 이하만 올릴 수 있어요.');
+  return storeImage(MIME_EXT[m[1]], m[2], m[1]);
 }

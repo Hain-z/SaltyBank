@@ -1,23 +1,10 @@
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import { q } from './db.js';
+import { cookieSecure, hashPassword, verifyPassword } from './platform.js';
 import { fail, randomToken, required, str } from './util.js';
 
 const SESSION_DAYS = 30;
 const COOKIE = 'sid';
-
-export function hashPassword(pw) {
-  const salt = crypto.randomBytes(16);
-  const hash = crypto.scryptSync(pw, salt, 64);
-  return `scrypt$${salt.toString('base64')}$${hash.toString('base64')}`;
-}
-export function verifyPassword(pw, stored) {
-  const [alg, saltB64, hashB64] = String(stored).split('$');
-  if (alg !== 'scrypt') return false;
-  const expected = Buffer.from(hashB64, 'base64');
-  const actual = crypto.scryptSync(pw, Buffer.from(saltB64, 'base64'), expected.length);
-  return crypto.timingSafeEqual(expected, actual);
-}
 
 function parseCookies(header = '') {
   const out = {};
@@ -35,7 +22,7 @@ function startSession(res, userId) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === '1',
+    secure: cookieSecure,
     expires,
     path: '/',
   });
@@ -76,7 +63,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const authRouter = Router();
 
-authRouter.post('/signup', (req, res) => {
+authRouter.post('/signup', async (req, res) => {
   const name = required(req.body.name, '이름', 40);
   const email = required(req.body.email, '이메일', 120).toLowerCase();
   const password = String(req.body.password || '');
@@ -89,7 +76,7 @@ authRouter.post('/signup', (req, res) => {
   const { id } = q.run(
     'INSERT INTO users (email, password_hash, name, phone) VALUES (?, ?, ?, ?)',
     email,
-    hashPassword(password),
+    await hashPassword(password),
     name,
     phone,
   );
@@ -97,11 +84,11 @@ authRouter.post('/signup', (req, res) => {
   res.status(201).json({ user: { id, email, name, phone }, communities: [] });
 });
 
-authRouter.post('/login', (req, res) => {
+authRouter.post('/login', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const row = q.get('SELECT * FROM users WHERE email = ?', email);
-  if (!row || !verifyPassword(password, row.password_hash)) fail(401, '이메일 또는 비밀번호가 맞지 않아요.');
+  if (!row || !(await verifyPassword(password, row.password_hash))) fail(401, '이메일 또는 비밀번호가 맞지 않아요.');
   startSession(res, row.id);
   res.json({
     user: { id: row.id, email: row.email, name: row.name, phone: row.phone },
@@ -127,13 +114,13 @@ authRouter.patch('/me', requireAuth, (req, res) => {
   res.json({ user: { ...req.user, name, phone } });
 });
 
-authRouter.post('/password', requireAuth, (req, res) => {
+authRouter.post('/password', requireAuth, async (req, res) => {
   const row = q.get('SELECT password_hash FROM users WHERE id = ?', req.user.id);
-  if (!verifyPassword(String(req.body.current || ''), row.password_hash)) fail(400, '현재 비밀번호가 맞지 않아요.');
+  if (!(await verifyPassword(String(req.body.current || ''), row.password_hash))) fail(400, '현재 비밀번호가 맞지 않아요.');
   const next = String(req.body.next || '');
   if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next))
     fail(400, '새 비밀번호는 영문과 숫자를 포함해 8자 이상이어야 해요.');
-  q.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(next), req.user.id);
+  q.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(next), req.user.id);
   q.run('DELETE FROM sessions WHERE user_id = ? AND token != ?', req.user.id, req.sessionToken);
   res.json({ ok: true });
 });

@@ -2367,3 +2367,87 @@ a.list-item:hover {
 .card-link.row {
   display: flex;
 }
+
+/* ---------- GitHub Pages demo ---------- */
+.demo-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 16px;
+  background: #fff8e1;
+  border-bottom: 1px solid #f3e1a6;
+  color: #6b5200;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.demo-bar-icon {
+  flex: none;
+}
+.demo-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.demo-bar-btn:hover {
+  background: rgba(107, 82, 0, 0.1);
+}
+@media (max-width: 599px) {
+  .demo-bar-detail {
+    display: none;
+  }
+}
+.demo-login {
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px dashed #c4d7fb;
+  border-radius: 12px;
+  background: var(--primary-weak);
+}
+.demo-login-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.demo-login-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid #c4d7fb;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.demo-login-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.demo-login-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.demo-login-btn strong {
+  color: var(--primary);
+  font-size: 14px;
+}
+.demo-login-btn small {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.35;
+}
+@media (max-width: 420px) {
+  .demo-login-grid {
+    grid-template-columns: 1fr;
+  }
+}
