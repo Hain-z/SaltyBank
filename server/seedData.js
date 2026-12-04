@@ -244,28 +244,35 @@ export async function seedDemo() {
     q.run('INSERT INTO prayer_marks (prayer_id, user_id) VALUES (?, ?)', pr1, adminId);
     q.run('INSERT INTO prayer_marks (prayer_id, user_id) VALUES (?, ?)', pr1, leaderId);
 
-    // Events
-    q.run(
-      "INSERT INTO events (community_id, title, start_date, end_date, time, location, color, created_by) VALUES (?, '청년부 수련회', ?, ?, '오후 2시 출발', '양평 수양관', '#e8890c', ?)",
-      cid,
-      addDays(today, 12),
-      addDays(today, 14),
-      adminId,
-    );
-    q.run(
-      "INSERT INTO events (community_id, title, start_date, end_date, time, location, color, created_by) VALUES (?, '새가족 환영회', ?, ?, '예배 후', '교육관 2층', '#12a37f', ?)",
-      cid,
-      addDays(today, 5),
-      addDays(today, 5),
-      adminId,
-    );
-    q.run(
-      "INSERT INTO events (community_id, title, start_date, end_date, time, leaders_only, color, created_by) VALUES (?, '리더 모임', ?, ?, '저녁 8시', 1, '#7c5cf0', ?)",
-      cid,
-      addDays(today, 2),
-      addDays(today, 2),
-      adminId,
-    );
+    // Events: [title, start, end, start_time, end_time, location, color, leaders_only, private]
+    const events = [
+      ['청년부 수련회', addDays(today, 12), addDays(today, 14), '14:00', '15:00', '양평 수양관', '#e8890c', 0, 0],
+      ['새가족 환영회', addDays(today, 5), addDays(today, 5), '15:00', '16:30', '교육관 2층', '#12a37f', 0, 0],
+      ['리더 모임', addDays(today, 2), addDays(today, 2), '20:00', '21:30', '카페 소금', '#7c5cf0', 1, 0],
+      ['교회 대청소', addDays(today, 1), addDays(today, 1), null, null, '본당 · 교육관', '#1798b5', 0, 0],
+      ['설교 준비', today, today, '09:00', '11:30', '사무실', '#e5484d', 0, 1],
+      ['임원 점심 모임', today, today, '12:30', '13:30', '교회 앞 식당', '#12a37f', 1, 0],
+      ['찬양팀 연습', today, today, '18:30', '19:50', '본당', '#e8890c', 0, 0],
+      ['중보기도 모임', today, today, '19:00', '19:50', '기도실', '#7c5cf0', 0, 0],
+      ['청년 기도회', today, today, '20:00', '21:30', '본당', '#2b6cee', 0, 0],
+    ];
+    for (const [title, start, end, st, et, location, color, leadersOnly, isPrivate] of events) {
+      q.run(
+        `INSERT INTO events (community_id, title, start_date, end_date, start_time, end_time, location, color, leaders_only, private, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        cid,
+        title,
+        start,
+        end,
+        st,
+        et,
+        location,
+        color,
+        leadersOnly,
+        isPrivate,
+        adminId,
+      );
+    }
 
     // Bulletin
     const blocks = [

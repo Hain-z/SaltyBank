@@ -2451,3 +2451,313 @@ a.list-item:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- day timeline (하루 일정) ---------- */
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.day-nav-datewrap {
+  position: relative;
+}
+.day-nav-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  cursor: pointer;
+}
+.day-nav-date:hover {
+  background: var(--line-2);
+}
+.day-nav-input {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.day-nav-month {
+  margin-left: auto;
+}
+
+.day-overview {
+  margin-bottom: 12px;
+}
+.dov-track {
+  position: relative;
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.dov-grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+.dov-seg {
+  position: absolute;
+  height: 22px;
+  min-width: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-left: 3px solid var(--ev);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ev) 20%, #fff);
+  color: color-mix(in srgb, var(--ev) 65%, #111);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.dov-seg span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dov-seg:hover {
+  background: color-mix(in srgb, var(--ev) 30%, #fff);
+}
+.dov-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--danger);
+  pointer-events: none;
+}
+.dov-ticks {
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
+}
+.dov-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.dov-ticks span:first-child {
+  transform: none;
+}
+.dov-ticks span:last-child {
+  transform: translateX(-100%);
+}
+
+.day-allday {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.day-allday-label {
+  flex: none;
+  width: 52px;
+  padding-top: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.day-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ev) 16%, #fff);
+  color: color-mix(in srgb, var(--ev) 70%, #111);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.day-chip.bd {
+  background: #fdecf3;
+  color: #c2255c;
+  cursor: default;
+}
+
+.tl-card {
+  padding: 0;
+  overflow: hidden;
+}
+.tl-scroll {
+  max-height: min(68vh, 760px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tl {
+  position: relative;
+  margin: 12px 10px 14px 0;
+}
+.tl-hour {
+  position: absolute;
+  left: 56px;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--line);
+}
+.tl-hour span {
+  position: absolute;
+  left: -56px;
+  width: 50px;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.tl-last {
+  border-top-style: dashed;
+}
+.tl-area {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 56px;
+  right: 0;
+  cursor: copy;
+}
+.tl-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--line-2);
+  pointer-events: none;
+}
+.tl-ghost {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1.5px dashed var(--primary);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.tl-ev {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 8px;
+  border: 0;
+  border-left: 3px solid var(--ev);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ev) 16%, #fff);
+  box-shadow: 0 0 0 1px #fff;
+  color: color-mix(in srgb, var(--ev) 60%, #111);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.tl-ev:hover {
+  z-index: 2;
+  background: color-mix(in srgb, var(--ev) 26%, #fff);
+}
+.tl-ev strong {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tl-ev.short {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+.tl-ev.from-before {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.tl-ev.to-after {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tl-ev-time,
+.tl-ev-loc {
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.tl-ev-badges {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+.tl-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 0;
+  border-top: 2px solid var(--danger);
+  pointer-events: none;
+}
+.tl-now::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.tl-now span {
+  position: absolute;
+  left: -56px;
+  top: -10px;
+  width: 46px;
+  padding: 1px 0;
+  border-radius: 6px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 599px) {
+  .day-nav-date {
+    font-size: 15px;
+  }
+  .tl-scroll {
+    max-height: 62vh;
+  }
+}

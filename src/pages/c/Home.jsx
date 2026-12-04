@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth.jsx';
 import { useCommunity } from '../../components/CommunityLayout.jsx';
-import { appUrl, fmtDate, parseDate, timeAgo, useApi, weekday } from '../../lib.js';
+import { appUrl, eventWhen, fmtDate, parseDate, timeAgo, useApi, weekday } from '../../lib.js';
 import { Badge, ErrorBox, Loading } from '../../components/ui.jsx';
 
 function greeting() {
@@ -191,11 +191,10 @@ export default function Home() {
                       <>
                         <p className="strong">
                           {e.title} {e.leaders_only ? <Badge tone="purple">리더</Badge> : null}
+                          {e.private ? <Badge tone="gray">나만</Badge> : null}
                         </p>
                         <p className="muted">
-                          {fmtDate(e.start_date)}
-                          {e.end_date !== e.start_date && ` ~ ${fmtDate(e.end_date)}`}
-                          {e.time && ` · ${e.time}`}
+                          {eventWhen(e)}
                           {e.location && ` · ${e.location}`}
                         </p>
                       </>

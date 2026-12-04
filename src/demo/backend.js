@@ -4,7 +4,7 @@
  */
 import { createApi } from '../../server/api.js';
 import { seedDemo } from '../../server/seedData.js';
-import { persistSoon, resetDemoData } from './db.js';
+import { persistSoon, resetDemoData, syncFromOtherWindows } from './db.js';
 
 const SID_KEY = 'sb:demo:sid';
 const api = createApi();
@@ -38,6 +38,7 @@ function makeRes(resolve) {
 
 export async function demoRequest(path, { method = 'GET', body } = {}) {
   await ready;
+  await syncFromOtherWindows();
   const url = new URL(path, 'http://demo.local');
   const sid = localStorage.getItem(SID_KEY);
   const req = {

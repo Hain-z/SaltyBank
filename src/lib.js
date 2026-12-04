@@ -74,6 +74,7 @@ export function useApi(path) {
 const pad = (n) => String(n).padStart(2, '0');
 export const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const today = () => toDateStr(new Date());
+export const isDateStr = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parseDate(s).getTime());
 export function parseDate(s) {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
@@ -95,6 +96,34 @@ export const fmtShort = (s) => {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 };
 export const weekday = (s) => WD[parseDate(s).getDay()];
+
+/* ---------- event times ---------- */
+
+/** "HH:MM" ⇄ minutes after midnight. */
+export const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+export const fromMinutes = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+
+/** "1시간 30분" */
+export function fmtDuration(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return [h && `${h}시간`, m && `${m}분`].filter(Boolean).join(' ') || '0분';
+}
+
+/**
+ * When an event happens. start_time belongs to start_date and end_time to end_date;
+ * events without start_time are all-day (old events may carry a free-text `time` instead).
+ * `dates: false` leaves out the date of a one-day event.
+ */
+export function eventWhen(e, { dates = true } = {}) {
+  if (e.end_date !== e.start_date) {
+    const from = `${fmtDate(e.start_date)}${e.start_time ? ` ${e.start_time}` : ''}`;
+    const to = `${fmtDate(e.end_date)}${e.end_time ? ` ${e.end_time}` : ''}`;
+    return `${from} ~ ${to}${e.time ? ` · ${e.time}` : ''}`;
+  }
+  const time = e.start_time ? `${e.start_time} – ${e.end_time}` : e.time || '하루 종일';
+  return dates ? `${fmtDate(e.start_date)} · ${time}` : time;
+}
 export function nextSunday(from = today()) {
   const d = parseDate(from);
   d.setDate(d.getDate() + ((7 - d.getDay()) % 7));

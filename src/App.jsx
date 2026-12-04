@@ -19,6 +19,7 @@ import Qt from './pages/c/Qt.jsx';
 import Board from './pages/c/Board.jsx';
 import Prayers from './pages/c/Prayers.jsx';
 import Calendar from './pages/c/Calendar.jsx';
+import DayTimeline from './pages/c/DayTimeline.jsx';
 import Bulletins from './pages/c/Bulletins.jsx';
 import BulletinEdit from './pages/c/BulletinEdit.jsx';
 import Members from './pages/c/Members.jsx';
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="board" element={<Board />} />
         <Route path="prayers" element={<Prayers />} />
         <Route path="calendar" element={<Calendar />} />
+        <Route path="day" element={<DayTimeline />} />
         <Route path="bulletins" element={<Bulletins />} />
         <Route path="bulletins/:bid" element={<BulletinEdit />} />
         <Route path="members" element={<Members />} />

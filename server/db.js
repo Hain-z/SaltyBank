@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA } from './schema.js';
+import { SCHEMA, migrate } from './schema.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
@@ -26,6 +26,8 @@ export const q = {
     return { changes: Number(r.changes), id: Number(r.lastInsertRowid) };
   },
 };
+
+migrate(q);
 
 export function tx(fn) {
   db.exec('BEGIN');

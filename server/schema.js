@@ -178,10 +178,13 @@ CREATE TABLE IF NOT EXISTS events (
   title TEXT NOT NULL,
   start_date TEXT NOT NULL,
   end_date TEXT NOT NULL,
-  time TEXT,
+  time TEXT,                -- old free-text time ("저녁 8시"); new events use start_time/end_time
+  start_time TEXT,          -- HH:MM on start_date; NULL = all-day
+  end_time TEXT,            -- HH:MM on end_date
   location TEXT,
   memo TEXT,
   leaders_only INTEGER NOT NULL DEFAULT 0,
+  private INTEGER NOT NULL DEFAULT 0, -- only visible to created_by
   color TEXT,
   created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -211,3 +214,19 @@ CREATE TABLE IF NOT EXISTS finance (
 );
 CREATE INDEX IF NOT EXISTS idx_finance_c ON finance(community_id, date);
 `;
+
+/** Columns added after the first release: [table, column, definition]. */
+const ADDED_COLUMNS = [
+  ['events', 'start_time', 'TEXT'],
+  ['events', 'end_time', 'TEXT'],
+  ['events', 'private', 'INTEGER NOT NULL DEFAULT 0'],
+];
+
+/** Brings an existing database up to date. `q` is the db.js helper (Node or browser). */
+export function migrate(q) {
+  for (const [table, column, def] of ADDED_COLUMNS) {
+    if (!q.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) {
+      q.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+    }
+  }
+}

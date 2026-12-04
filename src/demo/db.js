@@ -4,13 +4,13 @@
  */
 import initSqlJs from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
-import { SCHEMA } from '../../server/schema.js';
+import { SCHEMA, migrate } from '../../server/schema.js';
 import { clearAll, loadBytes, saveBytes } from './store.js';
 
 const KEY = 'app.db';
 const SQL = await initSqlJs({ locateFile: () => wasmUrl });
 const saved = await loadBytes(KEY);
-export const db = saved ? new SQL.Database(saved) : new SQL.Database();
+export let db = saved ? new SQL.Database(saved) : new SQL.Database();
 db.exec('PRAGMA foreign_keys = ON;');
 db.exec(SCHEMA);
 
@@ -40,6 +40,8 @@ export const q = {
   },
 };
 
+migrate(q);
+
 export function tx(fn) {
   db.exec('BEGIN');
   try {
@@ -52,15 +54,37 @@ export function tx(fn) {
   }
 }
 
+// Each open window has its own copy of the database. When one saves, the others reload
+// from IndexedDB before their next request, so a second window can't overwrite newer data.
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('saltybank-demo-db') : null;
+let stale = false;
+channel?.addEventListener('message', (e) => {
+  if (e.data === 'saved') stale = true;
+});
+
 let timer = null;
 /** Saves the database to IndexedDB shortly after a change. */
 export function persistSoon() {
   clearTimeout(timer);
   timer = setTimeout(() => {
+    timer = null;
     const bytes = db.export(); // export() resets pragmas, so turn foreign keys back on
     db.exec('PRAGMA foreign_keys = ON;');
-    saveBytes(KEY, bytes).catch((e) => console.warn('데모 데이터 저장 실패', e));
+    saveBytes(KEY, bytes)
+      .then(() => channel?.postMessage('saved'))
+      .catch((e) => console.warn('데모 데이터 저장 실패', e));
   }, 250);
+}
+
+/** Picks up changes another window saved. Called before each request. */
+export async function syncFromOtherWindows() {
+  if (!stale || timer) return; // with our own save pending, ours is the newest copy
+  stale = false;
+  const bytes = await loadBytes(KEY);
+  if (!bytes) return;
+  db.close();
+  db = new SQL.Database(bytes);
+  db.exec('PRAGMA foreign_keys = ON;');
 }
 
 export async function resetDemoData() {

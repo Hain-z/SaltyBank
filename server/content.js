@@ -22,13 +22,17 @@ function upcomingBirthdays(cid, days) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Events overlapping [from, to] that the caller may see (private ones only for their author). */
 function visibleEvents(req, from, to) {
   return q
     .all(
-      `SELECT * FROM events WHERE community_id = ? AND start_date <= ? AND end_date >= ? ORDER BY start_date, time`,
+      `SELECT * FROM events
+       WHERE community_id = ? AND start_date <= ? AND end_date >= ? AND (private = 0 OR created_by = ?)
+       ORDER BY start_date, start_time IS NOT NULL, start_time, time`,
       req.c.id,
       to,
       from,
+      req.user.id,
     )
     .filter((e) => !e.leaders_only || req.isAdmin || req.isLeader);
 }
@@ -323,45 +327,88 @@ contentRouter.get('/events', (req, res) => {
   res.json({ events, birthdays });
 });
 
-function eventInput(body) {
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const fromMinutes = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/**
+ * Validated event columns, in the order the INSERT/UPDATE below use.
+ * start_time applies to start_date and end_time to end_date; no start_time = all-day.
+ * Admins write community events; everyone else can only keep private ("나만 보기") ones.
+ */
+function eventInput(req) {
+  const body = req.body;
   const start = isDate(body.start_date) ? body.start_date : fail(400, '시작일을 입력해 주세요.');
   const end = isDate(body.end_date) && body.end_date >= start ? body.end_date : start;
-  return [
-    required(body.title, '일정 이름', 60),
-    start,
-    end,
-    str(body.time, 20),
-    str(body.location, 100),
-    str(body.memo, 2000),
-    body.leaders_only ? 1 : 0,
-    str(body.color, 20),
-  ];
+  let startTime = null;
+  let endTime = null;
+  if (body.start_time) {
+    if (!TIME_RE.test(body.start_time)) fail(400, '시작 시간을 확인해 주세요.');
+    startTime = body.start_time;
+    if (body.end_time) {
+      if (!TIME_RE.test(body.end_time)) fail(400, '끝나는 시간을 확인해 주세요.');
+      endTime = body.end_time;
+    } else if (end === start) {
+      endTime = fromMinutes(Math.min(toMinutes(startTime) + 60, 23 * 60 + 59));
+    }
+    if (end === start && toMinutes(endTime) <= toMinutes(startTime)) fail(400, '끝나는 시간이 시작 시간보다 늦어야 해요.');
+  }
+  const isPrivate = !req.isAdmin || !!body.private;
+  return {
+    isPrivate,
+    values: [
+      required(body.title, '일정 이름', 60),
+      start,
+      end,
+      startTime ? null : str(body.time, 20), // the old free-text time only stays on all-day events
+      startTime,
+      endTime,
+      str(body.location, 100),
+      str(body.memo, 2000),
+      !isPrivate && body.leaders_only ? 1 : 0,
+      isPrivate ? 1 : 0,
+      str(body.color, 20),
+    ],
+  };
 }
 
-contentRouter.post('/events', requireAdmin, (req, res) => {
+/** Private events belong to their author; community events to the admins. */
+function editableEvent(req) {
+  const e = own(req, 'events', req.params.id);
+  if (e.private ? e.created_by !== req.user.id : !req.isAdmin) fail(403, '이 일정을 바꿀 권한이 없어요.');
+  return e;
+}
+
+contentRouter.post('/events', (req, res) => {
+  const { values } = eventInput(req);
   const { id } = q.run(
-    `INSERT INTO events (title, start_date, end_date, time, location, memo, leaders_only, color, community_id, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ...eventInput(req.body),
+    `INSERT INTO events (title, start_date, end_date, time, start_time, end_time, location, memo, leaders_only, private, color,
+       community_id, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ...values,
     req.c.id,
     req.user.id,
   );
   res.status(201).json(q.get('SELECT * FROM events WHERE id = ?', id));
 });
 
-contentRouter.patch('/events/:id', requireAdmin, (req, res) => {
-  const e = own(req, 'events', req.params.id);
+contentRouter.patch('/events/:id', (req, res) => {
+  const e = editableEvent(req);
+  const { isPrivate, values } = eventInput(req);
   q.run(
-    `UPDATE events SET title = ?, start_date = ?, end_date = ?, time = ?, location = ?, memo = ?, leaders_only = ?, color = ?
+    `UPDATE events SET title = ?, start_date = ?, end_date = ?, time = ?, start_time = ?, end_time = ?, location = ?, memo = ?,
+       leaders_only = ?, private = ?, color = ?
      WHERE id = ?`,
-    ...eventInput(req.body),
+    ...values,
     e.id,
   );
+  // An admin turning a community event into a private one becomes its owner, so it stays visible to them.
+  if (isPrivate && !e.private) q.run('UPDATE events SET created_by = ? WHERE id = ?', req.user.id, e.id);
   res.json(q.get('SELECT * FROM events WHERE id = ?', e.id));
 });
 
-contentRouter.delete('/events/:id', requireAdmin, (req, res) => {
-  const e = own(req, 'events', req.params.id);
+contentRouter.delete('/events/:id', (req, res) => {
+  const e = editableEvent(req);
   q.run('DELETE FROM events WHERE id = ?', e.id);
   res.json({ ok: true });
 });

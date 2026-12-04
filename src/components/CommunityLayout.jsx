@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import {
   BookOpen,
+  CalendarClock,
   CalendarDays,
   Check,
   ChevronDown,
@@ -35,6 +36,7 @@ export function navItems(ctx) {
     { to: `${base}/board`, label: '나눔', icon: MessageCircle, group: 'main' },
     { to: `${base}/prayers`, label: '기도제목', icon: HandHeart, group: 'main' },
     { to: `${base}/calendar`, label: '일정', icon: CalendarDays, group: 'main' },
+    { to: `${base}/day`, label: '하루 일정', icon: CalendarClock, group: 'main' },
     { to: `${base}/bulletins`, label: '주보', icon: Newspaper, group: 'main' },
     { to: `${base}/members`, label: '명부', icon: Users, group: 'manage' },
   ];
