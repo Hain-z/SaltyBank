@@ -11,9 +11,15 @@
     "seed": "node server/seed.js",
     "dev:demo": "vite --mode demo",
     "build:demo": "vite build --mode demo",
-    "preview:demo": "vite preview --mode demo"
+    "preview:demo": "vite preview --mode demo",
+    "dev:supabase": "vite --mode supabase",
+    "build:supabase": "vite build --mode supabase",
+    "build:api": "vite build -c vite.edge.config.js",
+    "deploy:api": "npm run build:api && npx -y supabase@3 functions deploy api --use-api --no-verify-jwt",
+    "deploy:db": "npx -y supabase@3 db push --remote"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "express": "^5.3.0",
     "lucide-react": "^1.87.0",
     "qrcode": "^1.5.4",

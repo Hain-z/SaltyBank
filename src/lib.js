@@ -7,26 +7,49 @@ export class ApiError extends Error {
   }
 }
 
-/** True in the GitHub Pages build, where the backend runs inside the browser. */
+/** True in the browser-only demo build, where the backend runs inside the browser. */
 export const IS_DEMO = import.meta.env.MODE === 'demo';
+/** True in the Supabase build: Supabase Auth for accounts, the Edge Function "api" as the server. */
+export const IS_SUPABASE = import.meta.env.MODE === 'supabase';
+export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+if (IS_SUPABASE && !(SUPABASE_URL && SUPABASE_KEY)) {
+  throw new Error('VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY가 없어요. .env.supabase를 확인해 주세요.');
+}
 /** The app's base path without the trailing slash ('' locally, '/SaltyBank' on GitHub Pages). */
 export const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, '');
 /** Absolute URL of an in-app path, for links shared outside the app (QR codes, invites). */
 export const appUrl = (path) => `${location.origin}${BASE_PATH}${path}`;
 
+async function send(path, method, body) {
+  const json = body !== undefined ? { 'Content-Type': 'application/json' } : {};
+  const payload = body !== undefined ? JSON.stringify(body) : undefined;
+  if (import.meta.env.MODE === 'supabase') {
+    const { accessToken } = await import('./supabase.js');
+    const token = await accessToken();
+    return fetch(`${SUPABASE_URL}/functions/v1/api${path}`, {
+      method,
+      headers: { ...json, apikey: SUPABASE_KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: payload,
+    });
+  }
+  return fetch(`/api${path}`, { method, headers: json, body: payload, credentials: 'same-origin' });
+}
+
 export async function api(path, { method = 'GET', body } = {}) {
-  if (IS_DEMO) {
+  if (import.meta.env.MODE === 'demo') {
+    // Written out (not IS_DEMO) so other builds drop the in-browser backend entirely.
     const { demoRequest } = await import('./demo/backend.js');
     const { status, data } = await demoRequest(path, { method, body });
     if (status >= 400) throw new ApiError(status, data?.error || '요청을 처리하지 못했어요.');
     return data;
   }
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    credentials: 'same-origin',
-  });
+  let res;
+  try {
+    res = await send(path, method, body);
+  } catch {
+    throw new ApiError(0, '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+  }
   let data = null;
   try {
     data = await res.json();

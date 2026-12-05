@@ -5,25 +5,35 @@ import { fail } from './util.js';
  * Loads the community from :cid and the caller's membership.
  * Sets req.c, req.mem, req.isAdmin, req.myMember, req.myCellId, req.leaderCellIds, req.isLeader.
  */
-export function loadCommunity(req, _res, next) {
+export async function loadCommunity(req, _res, next) {
   const cid = Number(req.params.cid);
-  const c = q.get('SELECT * FROM communities WHERE id = ?', cid);
+  const c = await q.get('SELECT * FROM communities WHERE id = ?', cid);
   if (!c) fail(404, '공동체를 찾을 수 없어요.');
-  const mem = q.get('SELECT * FROM memberships WHERE community_id = ? AND user_id = ?', cid, req.user.id);
+  const mem = await q.get('SELECT * FROM memberships WHERE community_id = ? AND user_id = ?', cid, req.user.id);
   if (!mem) fail(403, '이 공동체의 구성원이 아니에요.');
-  const myMember = mem.member_id ? q.get('SELECT * FROM members WHERE id = ?', mem.member_id) : null;
+  const myMember = mem.member_id ? await q.get('SELECT * FROM members WHERE id = ?', mem.member_id) : null;
   req.c = c;
   req.mem = mem;
   req.isAdmin = mem.role === 'admin';
   req.myMember = myMember;
   req.myCellId = myMember?.cell_id ?? null;
   req.leaderCellIds = myMember
-    ? q
-        .all('SELECT id FROM cells WHERE community_id = ? AND leader_member_id = ? AND archived = 0', cid, myMember.id)
+    ? (await q
+        .all('SELECT id FROM cells WHERE community_id = ? AND leader_member_id = ? AND archived = 0', cid, myMember.id))
         .map((r) => r.id)
     : [];
   req.isLeader = req.leaderCellIds.length > 0;
   next();
+}
+
+/** The communities a user belongs to, with their role, in join order. */
+export async function myCommunities(userId) {
+  return await q.all(
+    `SELECT c.id, c.name, c.church_name, c.kind, c.cell_label, m.role
+     FROM memberships m JOIN communities c ON c.id = m.community_id
+     WHERE m.user_id = ? ORDER BY m.joined_at, c.id`,
+    userId,
+  );
 }
 
 export function requireAdmin(req, _res, next) {
@@ -37,8 +47,8 @@ export function requireStaff(req, _res, next) {
 }
 
 /** Returns a row of the given table that belongs to the current community, or 404s. */
-export function own(req, table, id) {
-  const row = q.get(`SELECT * FROM ${table} WHERE id = ? AND community_id = ?`, Number(id), req.c.id);
+export async function own(req, table, id) {
+  const row = await q.get(`SELECT * FROM ${table} WHERE id = ? AND community_id = ?`, Number(id), req.c.id);
   if (!row) fail(404, '항목을 찾을 수 없어요.');
   return row;
 }

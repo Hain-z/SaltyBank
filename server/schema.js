@@ -223,10 +223,10 @@ const ADDED_COLUMNS = [
 ];
 
 /** Brings an existing database up to date. `q` is the db.js helper (Node or browser). */
-export function migrate(q) {
+export async function migrate(q) {
   for (const [table, column, def] of ADDED_COLUMNS) {
-    if (!q.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) {
-      q.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+    if (!(await q.all(`PRAGMA table_info(${table})`)).some((c) => c.name === column)) {
+      await q.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
     }
   }
 }

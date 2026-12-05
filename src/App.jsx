@@ -1,9 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { RequireAuth, homePath, useAuth } from './auth.jsx';
+import { Logout, RequireAuth, homePath, useAuth } from './auth.jsx';
 import { Loading } from './components/ui.jsx';
 import CommunityLayout from './components/CommunityLayout.jsx';
 import Landing from './pages/Landing.jsx';
-import { Login, Signup } from './pages/Auth.jsx';
+import { EmailConfirm, ForgotPassword, Login, NaverCallback, ResetPassword, Signup } from './pages/Auth.jsx';
 import Start from './pages/Start.jsx';
 import Join from './pages/Join.jsx';
 import Checkin from './pages/Checkin.jsx';
@@ -41,6 +41,11 @@ export default function App() {
       <Route path="/" element={<Root />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/auth/confirm" element={<EmailConfirm />} />
+      <Route path="/oauth/naver" element={<NaverCallback />} />
+      <Route path="/logout" element={<Logout />} />
       <Route path="/join/:code" element={<Join />} />
       <Route path="/b/:slug" element={<PublicBulletin />} />
       <Route path="/start" element={<RequireAuth><Start /></RequireAuth>} />

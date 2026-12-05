@@ -29,10 +29,12 @@ function rows(sql, params, limit = Infinity) {
   }
 }
 
+// Async like the Postgres helpers. backend.js runs one request at a time, so nothing
+// from another request can land inside a transaction.
 export const q = {
-  get: (sql, ...p) => rows(sql, p, 1)[0],
-  all: (sql, ...p) => rows(sql, p),
-  run: (sql, ...p) => {
+  get: async (sql, ...p) => rows(sql, p, 1)[0],
+  all: async (sql, ...p) => rows(sql, p),
+  run: async (sql, ...p) => {
     db.run(sql, clean(p));
     const changes = db.getRowsModified();
     const id = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
@@ -40,17 +42,22 @@ export const q = {
   },
 };
 
-migrate(q);
+await migrate(q);
 
-export function tx(fn) {
+let depth = 0;
+export async function tx(fn) {
+  if (depth) return fn();
+  depth++;
   db.exec('BEGIN');
   try {
-    const r = fn();
+    const r = await fn();
     db.exec('COMMIT');
     return r;
   } catch (e) {
     db.exec('ROLLBACK');
     throw e;
+  } finally {
+    depth--;
   }
 }
 

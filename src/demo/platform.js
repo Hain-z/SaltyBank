@@ -36,4 +36,7 @@ export function storeImage(_ext, base64, mime) {
   return `data:${mime};base64,${base64}`;
 }
 
+/** Demo images are data URLs, which saveImage() checks and keeps again. */
+export const isStoredImage = () => false;
+
 export const cookieSecure = false;

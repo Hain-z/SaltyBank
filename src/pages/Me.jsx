@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, KeyRound, LogOut, Plus } from 'lucide-react';
 import { homePath, useAuth } from '../auth.jsx';
 import { api } from '../lib.js';
+import { changePassword, needsCurrentPassword } from '../account.js';
 import { Avatar, Badge, Button, ErrorBox, Field, Logo, Modal, PageHeader, toast } from '../components/ui.jsx';
 
 export default function Me() {
-  const { user, communities, setUser, logout } = useAuth();
+  const { user, communities, setUser } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: user.name, phone: user.phone || '' });
   const [busy, setBusy] = useState(false);
@@ -92,10 +93,7 @@ export default function Me() {
           variant="ghost"
           className="mt-24"
           icon={LogOut}
-          onClick={async () => {
-            await logout();
-            navigate('/', { replace: true });
-          }}
+          onClick={() => navigate('/logout')}
         >
           로그아웃
         </Button>
@@ -109,13 +107,18 @@ function PasswordModal({ onClose }) {
   const [form, setForm] = useState({ current: '', next: '', next2: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // Signed in with Google, Kakao… or an e-mail link: there may be no password yet to ask for.
+  const [askCurrent, setAskCurrent] = useState(true);
+  useEffect(() => {
+    needsCurrentPassword().then(setAskCurrent);
+  }, []);
   const submit = async (e) => {
     e.preventDefault();
     if (form.next !== form.next2) return setError(new Error('새 비밀번호가 서로 달라요.'));
     setBusy(true);
     setError(null);
     try {
-      await api('/auth/password', { method: 'POST', body: form });
+      await changePassword({ current: askCurrent ? form.current : null, next: form.next });
       toast('비밀번호를 변경했어요');
       onClose();
     } catch (err) {
@@ -127,9 +130,13 @@ function PasswordModal({ onClose }) {
     <Modal title="비밀번호 변경" onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorBox error={error} />
-        <Field label="현재 비밀번호">
-          <input className="input" type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} required />
-        </Field>
+        {askCurrent ? (
+          <Field label="현재 비밀번호">
+            <input className="input" type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} required />
+          </Field>
+        ) : (
+          <p className="muted small mb-16">간편 로그인 중이라 현재 비밀번호 없이 정할 수 있어요. 정해 두면 이메일과 비밀번호로도 로그인할 수 있어요.</p>
+        )}
         <Field label="새 비밀번호" hint="영문과 숫자를 포함해 8자 이상">
           <input className="input" type="password" autoComplete="new-password" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} required />
         </Field>

@@ -39,10 +39,17 @@ function spaFallback() {
   };
 }
 
+/**
+ * Modes:
+ *   (default)  served by the Node server (npm run dev / npm start)
+ *   demo       GitHub Pages, server/ running in the browser (npm run build:demo)
+ *   supabase   GitHub Pages, Supabase Auth + Edge Function "api" (npm run build:supabase, .env.supabase)
+ */
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo';
+  const pages = demo || mode === 'supabase';
   return {
-    base: demo ? process.env.PAGES_BASE || '/SaltyBank/' : '/',
-    plugins: [react(), ...(demo ? [demoBackend(), spaFallback()] : [])],
+    base: pages ? process.env.PAGES_BASE || '/SaltyBank/' : '/',
+    plugins: [react(), ...(demo ? [demoBackend()] : []), ...(pages ? [spaFallback()] : [])],
   };
 });

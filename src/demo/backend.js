@@ -36,7 +36,16 @@ function makeRes(resolve) {
   };
 }
 
-export async function demoRequest(path, { method = 'GET', body } = {}) {
+// One request at a time: the routes await between queries, and a request running
+// in the middle of another one's transaction would see (or roll back) its writes.
+let queue = Promise.resolve();
+export function demoRequest(path, options) {
+  const result = queue.then(() => handle(path, options));
+  queue = result.catch(() => {});
+  return result;
+}
+
+async function handle(path, { method = 'GET', body } = {}) {
   await ready;
   await syncFromOtherWindows();
   const url = new URL(path, 'http://demo.local');

@@ -22,7 +22,7 @@ export function DemoBar() {
       okText: '초기화',
       detail: '이 브라우저에서 만든 공동체·출석·글이 모두 지워지고 예시 데이터로 다시 시작해요.',
     });
-    if (!ok) return;
+    if (!ok || import.meta.env.MODE !== 'demo') return; // keeps the demo backend out of other builds
     const { resetDemo } = await import('./backend.js');
     await resetDemo();
     location.href = import.meta.env.BASE_URL;

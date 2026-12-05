@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { q, tx } from './db.js';
 import { requireAuth } from './auth.js';
 import { canCheckMember, own, requireAdmin, requireStaff } from './access.js';
-import { addDays, fail, isDate, localDate, randomToken, required, str } from './util.js';
+import { addDays, fail, isDate, localDate, localMinutes, localStamp, randomToken, required, str } from './util.js';
 
 export const STATUSES = ['present', 'late', 'online', 'cell', 'absent'];
 const ATTENDED = new Set(['present', 'late', 'online']);
@@ -10,29 +10,32 @@ const ATTENDED = new Set(['present', 'late', 'online']);
 /* Mounted under /api/c/:cid (community already loaded). */
 export const attendanceRouter = Router({ mergeParams: true });
 
-function serviceWithCounts(cid, where = '', ...params) {
-  return q.all(
+async function serviceWithCounts(cid, where = '', ...params) {
+  return await q.all(
     `SELECT s.id, s.title, s.date, s.time, s.memo, s.checkin_open,
-       SUM(a.status = 'present') AS present, SUM(a.status = 'late') AS late,
-       SUM(a.status = 'online') AS online, SUM(a.status = 'cell') AS cell,
-       SUM(a.status = 'absent') AS absent,
+       COUNT(CASE WHEN a.status = 'present' THEN 1 END) AS present,
+       COUNT(CASE WHEN a.status = 'late' THEN 1 END) AS late,
+       COUNT(CASE WHEN a.status = 'online' THEN 1 END) AS online,
+       COUNT(CASE WHEN a.status = 'cell' THEN 1 END) AS cell,
+       COUNT(CASE WHEN a.status = 'absent' THEN 1 END) AS absent,
        (SELECT COUNT(*) FROM guests g WHERE g.service_id = s.id) AS guests
      FROM services s LEFT JOIN attendance a ON a.service_id = s.id
      WHERE s.community_id = ? ${where}
-     GROUP BY s.id ORDER BY s.date DESC, s.time DESC, s.id DESC`,
+     GROUP BY s.id, s.title, s.date, s.time, s.memo, s.checkin_open
+     ORDER BY s.date DESC, s.time DESC, s.id DESC`,
     cid,
     ...params,
   );
 }
 
-attendanceRouter.get('/services', requireStaff, (req, res) => {
+attendanceRouter.get('/services', requireStaff, async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 30, 200);
-  res.json(serviceWithCounts(req.c.id, `AND s.id IN (SELECT id FROM services WHERE community_id = ? ORDER BY date DESC, id DESC LIMIT ${limit})`, req.c.id));
+  res.json(await serviceWithCounts(req.c.id, `AND s.id IN (SELECT id FROM services WHERE community_id = ? ORDER BY date DESC, id DESC LIMIT ${limit})`, req.c.id));
 });
 
-attendanceRouter.get('/services/templates', requireStaff, (req, res) => {
+attendanceRouter.get('/services/templates', requireStaff, async (req, res) => {
   res.json(
-    q.all(
+    await q.all(
       `SELECT title, time, COUNT(*) n FROM services WHERE community_id = ?
        GROUP BY title, time ORDER BY MAX(date) DESC LIMIT 6`,
       req.c.id,
@@ -40,10 +43,10 @@ attendanceRouter.get('/services/templates', requireStaff, (req, res) => {
   );
 });
 
-attendanceRouter.post('/services', requireAdmin, (req, res) => {
+attendanceRouter.post('/services', requireAdmin, async (req, res) => {
   const title = required(req.body.title, '예배 이름', 40);
   const date = isDate(req.body.date) ? req.body.date : localDate();
-  const { id } = q.run(
+  const { id } = await q.run(
     'INSERT INTO services (community_id, title, date, time, memo, checkin_token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
     req.c.id,
     title,
@@ -53,12 +56,12 @@ attendanceRouter.post('/services', requireAdmin, (req, res) => {
     randomToken(12),
     req.user.id,
   );
-  res.status(201).json(q.get('SELECT * FROM services WHERE id = ?', id));
+  res.status(201).json(await q.get('SELECT * FROM services WHERE id = ?', id));
 });
 
-attendanceRouter.patch('/services/:sid', requireAdmin, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
-  q.run(
+attendanceRouter.patch('/services/:sid', requireAdmin, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
+  await q.run(
     'UPDATE services SET title = ?, date = ?, time = ?, memo = ? WHERE id = ?',
     required(req.body.title ?? s.title, '예배 이름', 40),
     isDate(req.body.date) ? req.body.date : s.date,
@@ -66,18 +69,18 @@ attendanceRouter.patch('/services/:sid', requireAdmin, (req, res) => {
     req.body.memo !== undefined ? str(req.body.memo, 500) : s.memo,
     s.id,
   );
-  res.json(q.get('SELECT * FROM services WHERE id = ?', s.id));
+  res.json(await q.get('SELECT * FROM services WHERE id = ?', s.id));
 });
 
-attendanceRouter.delete('/services/:sid', requireAdmin, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
-  q.run('DELETE FROM services WHERE id = ?', s.id);
+attendanceRouter.delete('/services/:sid', requireAdmin, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
+  await q.run('DELETE FROM services WHERE id = ?', s.id);
   res.json({ ok: true });
 });
 
-attendanceRouter.get('/services/:sid', requireStaff, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
-  const members = q.all(
+attendanceRouter.get('/services/:sid', requireStaff, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
+  const members = await q.all(
     `SELECT m.id, m.name, m.position, m.cell_id, m.user_id, m.gender
      FROM members m WHERE m.community_id = ? AND m.archived = 0
        AND (substr(m.created_at, 1, 10) <= ? OR m.id IN (SELECT member_id FROM attendance WHERE service_id = ?))
@@ -87,77 +90,80 @@ attendanceRouter.get('/services/:sid', requireStaff, (req, res) => {
     s.id,
   );
   const records = {};
-  for (const r of q.all('SELECT member_id, status, method, checked_at FROM attendance WHERE service_id = ?', s.id))
+  for (const r of await q.all('SELECT member_id, status, method, checked_at FROM attendance WHERE service_id = ?', s.id))
     records[r.member_id] = r;
   res.json({
     service: req.isAdmin ? s : { ...s, checkin_token: undefined },
     members,
     records,
-    guests: q.all('SELECT * FROM guests WHERE service_id = ? ORDER BY id', s.id),
+    guests: await q.all('SELECT * FROM guests WHERE service_id = ? ORDER BY id', s.id),
     editableCellIds: req.isAdmin ? 'all' : req.leaderCellIds,
   });
 });
 
-function setStatus(req, s, memberId, status) {
-  const m = own(req, 'members', memberId);
+async function setStatus(req, s, memberId, status) {
+  const m = await own(req, 'members', memberId);
   if (!canCheckMember(req, m)) fail(403, '담당 셀의 구성원만 체크할 수 있어요.');
   if (status === null) {
-    q.run('DELETE FROM attendance WHERE service_id = ? AND member_id = ?', s.id, m.id);
+    await q.run('DELETE FROM attendance WHERE service_id = ? AND member_id = ?', s.id, m.id);
   } else {
     if (!STATUSES.includes(status)) fail(400, '알 수 없는 출석 상태예요.');
-    q.run(
-      `INSERT INTO attendance (service_id, member_id, status, method, checked_by) VALUES (?, ?, ?, 'manual', ?)
+    await q.run(
+      `INSERT INTO attendance (service_id, member_id, status, method, checked_by, checked_at) VALUES (?, ?, ?, 'manual', ?, ?)
        ON CONFLICT (service_id, member_id) DO UPDATE SET status = excluded.status, method = 'manual',
-         checked_by = excluded.checked_by, checked_at = datetime('now','localtime')`,
+         checked_by = excluded.checked_by, checked_at = excluded.checked_at`,
       s.id,
       m.id,
       status,
       req.user.id,
+      localStamp(),
     );
   }
 }
 
-attendanceRouter.put('/services/:sid/attendance/:mid', requireStaff, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
-  setStatus(req, s, req.params.mid, req.body.status ?? null);
+attendanceRouter.put('/services/:sid/attendance/:mid', requireStaff, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
+  await setStatus(req, s, req.params.mid, req.body.status ?? null);
   res.json({ ok: true });
 });
 
-attendanceRouter.put('/services/:sid/attendance', requireStaff, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
+attendanceRouter.put('/services/:sid/attendance', requireStaff, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
   const ids = Array.isArray(req.body.member_ids) ? req.body.member_ids : [];
-  tx(() => ids.forEach((id) => setStatus(req, s, id, req.body.status ?? null)));
+  await tx(async () => {
+    for (const id of ids) await setStatus(req, s, id, req.body.status ?? null);
+  });
   res.json({ ok: true });
 });
 
-attendanceRouter.post('/services/:sid/guests', requireStaff, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
-  const { id } = q.run(
+attendanceRouter.post('/services/:sid/guests', requireStaff, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
+  const { id } = await q.run(
     'INSERT INTO guests (service_id, name, note) VALUES (?, ?, ?)',
     s.id,
     required(req.body.name, '이름', 40),
     str(req.body.note, 200),
   );
-  res.status(201).json(q.get('SELECT * FROM guests WHERE id = ?', id));
+  res.status(201).json(await q.get('SELECT * FROM guests WHERE id = ?', id));
 });
 
-attendanceRouter.delete('/services/:sid/guests/:gid', requireStaff, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
-  q.run('DELETE FROM guests WHERE id = ? AND service_id = ?', Number(req.params.gid), s.id);
+attendanceRouter.delete('/services/:sid/guests/:gid', requireStaff, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
+  await q.run('DELETE FROM guests WHERE id = ? AND service_id = ?', Number(req.params.gid), s.id);
   res.json({ ok: true });
 });
 
-attendanceRouter.post('/services/:sid/checkin', requireAdmin, (req, res) => {
-  const s = own(req, 'services', req.params.sid);
-  if (req.body.regenerate) q.run('UPDATE services SET checkin_token = ? WHERE id = ?', randomToken(12), s.id);
-  if (req.body.open !== undefined) q.run('UPDATE services SET checkin_open = ? WHERE id = ?', req.body.open ? 1 : 0, s.id);
-  res.json(q.get('SELECT * FROM services WHERE id = ?', s.id));
+attendanceRouter.post('/services/:sid/checkin', requireAdmin, async (req, res) => {
+  const s = await own(req, 'services', req.params.sid);
+  if (req.body.regenerate) await q.run('UPDATE services SET checkin_token = ? WHERE id = ?', randomToken(12), s.id);
+  if (req.body.open !== undefined) await q.run('UPDATE services SET checkin_open = ? WHERE id = ?', req.body.open ? 1 : 0, s.id);
+  res.json(await q.get('SELECT * FROM services WHERE id = ?', s.id));
 });
 
 /** The caller's own attendance history. */
-attendanceRouter.get('/my-attendance', (req, res) => {
+attendanceRouter.get('/my-attendance', async (req, res) => {
   if (!req.myMember) return res.json({ linked: false, items: [] });
-  const items = q.all(
+  const items = await q.all(
     `SELECT s.id, s.title, s.date, a.status FROM services s
      LEFT JOIN attendance a ON a.service_id = s.id AND a.member_id = ?
      WHERE s.community_id = ? AND s.date <= ? AND s.date >= substr(?, 1, 10)
@@ -172,18 +178,18 @@ attendanceRouter.get('/my-attendance', (req, res) => {
 
 /* ---------- statistics ---------- */
 
-function loadRange(req, weeks) {
+async function loadRange(req, weeks) {
   const to = localDate();
   const from = addDays(to, -weeks * 7 + 1);
   const cellFilter = req.query.cell_id ? Number(req.query.cell_id) : null;
-  let members = q.all(
+  let members = await q.all(
     `SELECT m.id, m.name, m.cell_id, m.position, substr(m.created_at, 1, 10) AS since
      FROM members m WHERE m.community_id = ? AND m.archived = 0 ORDER BY m.name`,
     req.c.id,
   );
   if (!req.isAdmin) members = members.filter((m) => req.leaderCellIds.includes(m.cell_id));
   if (cellFilter) members = members.filter((m) => m.cell_id === cellFilter);
-  const services = q.all(
+  const services = await q.all(
     'SELECT id, title, date, time FROM services WHERE community_id = ? AND date BETWEEN ? AND ? ORDER BY date, time, id',
     req.c.id,
     from,
@@ -191,7 +197,7 @@ function loadRange(req, weeks) {
   );
   const recs = new Map();
   if (services.length) {
-    const rows = q.all(
+    const rows = await q.all(
       `SELECT service_id, member_id, status FROM attendance WHERE service_id IN (${services.map(() => '?').join(',')})`,
       ...services.map((s) => s.id),
     );
@@ -200,9 +206,9 @@ function loadRange(req, weeks) {
   return { from, to, members, services, recs };
 }
 
-attendanceRouter.get('/attendance/stats', requireStaff, (req, res) => {
+attendanceRouter.get('/attendance/stats', requireStaff, async (req, res) => {
   const weeks = Math.min(Math.max(Number(req.query.weeks) || 12, 1), 52);
-  const { from, to, members, services, recs } = loadRange(req, weeks);
+  const { from, to, members, services, recs } = await loadRange(req, weeks);
   const checked = new Set(); // services that have at least one record (were actually checked)
   for (const key of recs.keys()) checked.add(Number(key.split(':')[0]));
 
@@ -245,7 +251,7 @@ attendanceRouter.get('/attendance/stats', requireStaff, (req, res) => {
     return { ...m, attended, eligible, rate: eligible ? attended / eligible : null, absentStreak: streak, lastAttended: last };
   });
 
-  const cells = q.all('SELECT id, name FROM cells WHERE community_id = ? AND archived = 0 ORDER BY sort, id', req.c.id);
+  const cells = await q.all('SELECT id, name FROM cells WHERE community_id = ? AND archived = 0 ORDER BY sort, id', req.c.id);
   const byCell = cells
     .map((c) => {
       const ms = perMember.filter((m) => m.cell_id === c.id && m.eligible);
@@ -275,9 +281,9 @@ attendanceRouter.get('/attendance/stats', requireStaff, (req, res) => {
   });
 });
 
-attendanceRouter.get('/attendance/sheet', requireStaff, (req, res) => {
+attendanceRouter.get('/attendance/sheet', requireStaff, async (req, res) => {
   const weeks = Math.min(Math.max(Number(req.query.weeks) || 8, 1), 52);
-  const { from, to, members, services, recs } = loadRange(req, weeks);
+  const { from, to, members, services, recs } = await loadRange(req, weeks);
   const matrix = {};
   for (const [k, v] of recs) matrix[k] = v;
   res.json({ from, to, members, services, matrix, editableCellIds: req.isAdmin ? 'all' : req.leaderCellIds });
@@ -288,18 +294,18 @@ attendanceRouter.get('/attendance/sheet', requireStaff, (req, res) => {
 export const checkinRouter = Router();
 checkinRouter.use(requireAuth);
 
-function lookupCheckin(req) {
-  const s = q.get('SELECT * FROM services WHERE checkin_token = ?', String(req.params.token));
+async function lookupCheckin(req) {
+  const s = await q.get('SELECT * FROM services WHERE checkin_token = ?', String(req.params.token));
   if (!s) fail(404, 'QR 코드가 만료되었거나 올바르지 않아요.');
-  const c = q.get('SELECT id, name, church_name FROM communities WHERE id = ?', s.community_id);
-  const ms = q.get('SELECT * FROM memberships WHERE community_id = ? AND user_id = ?', c.id, req.user.id);
+  const c = await q.get('SELECT id, name, church_name FROM communities WHERE id = ?', s.community_id);
+  const ms = await q.get('SELECT * FROM memberships WHERE community_id = ? AND user_id = ?', c.id, req.user.id);
   return { s, c, ms };
 }
 
-checkinRouter.get('/:token', (req, res) => {
-  const { s, c, ms } = lookupCheckin(req);
+checkinRouter.get('/:token', async (req, res) => {
+  const { s, c, ms } = await lookupCheckin(req);
   const rec = ms?.member_id
-    ? q.get('SELECT status, checked_at FROM attendance WHERE service_id = ? AND member_id = ?', s.id, ms.member_id)
+    ? await q.get('SELECT status, checked_at FROM attendance WHERE service_id = ? AND member_id = ?', s.id, ms.member_id)
     : null;
   res.json({
     service: { id: s.id, title: s.title, date: s.date, time: s.time },
@@ -312,28 +318,28 @@ checkinRouter.get('/:token', (req, res) => {
   });
 });
 
-checkinRouter.post('/:token', (req, res) => {
-  const { s, c, ms } = lookupCheckin(req);
+checkinRouter.post('/:token', async (req, res) => {
+  const { s, c, ms } = await lookupCheckin(req);
   if (!ms) fail(403, `'${c.name}' 공동체에 먼저 가입해 주세요.`);
   if (!ms.member_id) fail(400, '명부와 계정이 연결되어 있지 않아요. 관리자에게 문의해 주세요.');
   if (!s.checkin_open) fail(400, '지금은 QR 출석을 받지 않아요.');
   if (s.date !== localDate()) fail(400, '오늘 예배의 QR 코드가 아니에요.');
-  const existing = q.get('SELECT status FROM attendance WHERE service_id = ? AND member_id = ?', s.id, ms.member_id);
+  const existing = await q.get('SELECT status FROM attendance WHERE service_id = ? AND member_id = ?', s.id, ms.member_id);
   if (existing && existing.status !== 'absent') return res.json({ status: existing.status, already: true });
   let status = 'present';
   if (s.time && /^\d{2}:\d{2}$/.test(s.time)) {
     const [h, m] = s.time.split(':').map(Number);
-    const now = new Date();
-    if (now.getHours() * 60 + now.getMinutes() > h * 60 + m + 10) status = 'late';
+    if (localMinutes() > h * 60 + m + 10) status = 'late';
   }
-  q.run(
-    `INSERT INTO attendance (service_id, member_id, status, method, checked_by) VALUES (?, ?, ?, 'qr', ?)
+  await q.run(
+    `INSERT INTO attendance (service_id, member_id, status, method, checked_by, checked_at) VALUES (?, ?, ?, 'qr', ?, ?)
      ON CONFLICT (service_id, member_id) DO UPDATE SET status = excluded.status, method = 'qr',
-       checked_by = excluded.checked_by, checked_at = datetime('now','localtime')`,
+       checked_by = excluded.checked_by, checked_at = excluded.checked_at`,
     s.id,
     ms.member_id,
     status,
     req.user.id,
+    localStamp(),
   );
   res.json({ status, already: false });
 });

@@ -17,7 +17,7 @@ const CELL_LABELS = ['셀', '반', '목장', '구역', '조', '팀'];
 const POSITIONS = ['사역자', '교사', '임원', '리더'];
 
 export default function Start() {
-  const { user, communities, refresh, logout } = useAuth();
+  const { user, communities, refresh } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState(null); // 'create' | 'join'
   const [step, setStep] = useState(1);
@@ -62,9 +62,9 @@ export default function Start() {
               돌아가기
             </Link>
           ) : (
-            <button className="btn btn-ghost btn-sm" onClick={logout}>
+            <Link to="/logout" className="btn btn-ghost btn-sm">
               <LogOut size={15} /> 로그아웃
-            </button>
+            </Link>
           )}
         </div>
 

@@ -6,7 +6,7 @@ import { Avatar, PageHeader } from '../../components/ui.jsx';
 
 export default function More() {
   const ctx = useCommunity();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const items = navItems(ctx);
   const main = items.filter((i) => i.group === 'main' && !i.end);
@@ -70,10 +70,7 @@ export default function More() {
           <button
             className="more-item"
             style={{ width: '100%', border: 'none', background: 'none', textAlign: 'left' }}
-            onClick={async () => {
-              await logout();
-              navigate('/', { replace: true });
-            }}
+            onClick={() => navigate('/logout')}
           >
             <LogOut size={20} />
             로그아웃

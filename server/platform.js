@@ -32,4 +32,7 @@ export function storeImage(ext, base64) {
   return `/uploads/${name}`;
 }
 
+/** Whether saveImage() can keep this URL as is (an image stored earlier). */
+export const isStoredImage = (url) => url.startsWith('/uploads/');
+
 export const cookieSecure = process.env.COOKIE_SECURE === '1';

@@ -1081,6 +1081,85 @@ a.list-item:hover {
   font-weight: 700;
 }
 
+/* Social login buttons, in each provider's own colors */
+.social {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.social-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 50px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.social-btn svg {
+  position: absolute;
+  left: 18px;
+  width: 20px;
+  height: 20px;
+}
+.social-btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+.social-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.social-kakao {
+  background: #fee500;
+  color: rgba(0, 0, 0, 0.85);
+}
+.social-naver {
+  background: #03c75a;
+  color: #fff;
+}
+.social-google {
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #747775;
+}
+.social-apple {
+  background: #000;
+  color: #fff;
+}
+.social-note {
+  text-align: center;
+  margin-top: 2px;
+}
+.divider-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 16px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.divider-or::before,
+.divider-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .landing {
   background: var(--surface);
 }
